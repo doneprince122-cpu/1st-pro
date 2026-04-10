@@ -1,0 +1,147 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - name: string (required)
+    //   - email: string (required, email format)
+    //   - role: string (required, 'admin' | 'student')
+    //   - createdAt: timestamp (optional)
+    //
+    // Collection: courses
+    // Document ID: {courseId}
+    // Fields:
+    //   - title: string (required)
+    //   - description: string (required)
+    //   - price: number (required, >= 0)
+    //   - isFree: bool (required)
+    //   - status: string (required, 'draft' | 'published')
+    //   - thumbnail: string (optional, url)
+    //   - instructorId: string (optional)
+    //
+    // Collection: enrollments
+    // Document ID: {enrollmentId}
+    // Fields:
+    //   - userId: string (required)
+    //   - courseId: string (required)
+    //   - status: string (required, 'active' | 'completed')
+    //   - progress: number (required, 0-100)
+    //   - enrolledAt: timestamp (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() && 
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+         (request.auth.token.email == "doneprince122@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isEnrolled(courseId) {
+      return isAuthenticated() && 
+        exists(/databases/$(database)/documents/enrollments/$(request.auth.uid + '_' + courseId));
+    }
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['name', 'email', 'role']) &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.email is string && data.email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$") &&
+             data.role in ['admin', 'student'];
+    }
+
+    function isValidCourse(data) {
+      return data.keys().hasAll(['title', 'description', 'price', 'isFree', 'status']) &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.price is number && data.price >= 0 &&
+             data.isFree is bool &&
+             data.status in ['draft', 'published'];
+    }
+
+    function isValidEnrollment(data) {
+      return data.keys().hasAll(['userId', 'courseId', 'status', 'progress', 'enrolledAt']) &&
+             data.userId == request.auth.uid &&
+             data.status in ['active', 'completed'] &&
+             data.progress is number && data.progress >= 0 && data.progress <= 100;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isAuthenticated() && isValidUser(request.resource.data) && (isOwner(userId) || isAdmin());
+      allow update: if (isOwner(userId) && request.resource.data.role == resource.data.role && isValidUser(request.resource.data)) || isAdmin();
+    }
+
+    match /courses/{courseId} {
+      allow read: if resource.data.status == 'published' || isAdmin();
+      allow write: if isAdmin();
+
+      match /modules/{moduleId} {
+        allow read: if get(/databases/$(database)/documents/courses/$(courseId)).data.status == 'published' || isAdmin();
+        allow write: if isAdmin();
+
+        match /lessons/{lessonId} {
+          allow read: if isAdmin() || 
+                       (get(/databases/$(database)/documents/courses/$(courseId)).data.status == 'published' && 
+                        (resource.data.isFree == true || isEnrolled(courseId)));
+          allow write: if isAdmin();
+        }
+      }
+    }
+
+    match /enrollments/{enrollmentId} {
+      allow read: if isOwner(resource.data.userId) || isAdmin();
+      // Students can only enroll themselves in FREE courses
+      allow create: if isAuthenticated() && 
+                    isValidEnrollment(request.resource.data) && 
+                    (isAdmin() || (isOwner(request.resource.data.userId) && get(/databases/$(database)/documents/courses/$(request.resource.data.courseId)).data.isFree == true));
+      allow update: if isOwner(resource.data.userId) || isAdmin();
+      allow delete: if isAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow read: if isOwner(resource.data.userId) || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /blog/{postId} {
+      allow read: if resource.data.status == 'published' || isAdmin();
+      allow write: if isAdmin();
+    }
+
+    match /users/{userId} {
+      allow list: if isAdmin();
+    }
+
+    match /enrollments/{enrollmentId} {
+      allow list: if isAdmin();
+    }
+
+    match /payments/{paymentId} {
+      allow list: if isAdmin();
+    }
+
+    match /{path=**} {
+      allow read, write: if false;
+    }
+  }
+}

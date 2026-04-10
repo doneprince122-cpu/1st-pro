@@ -1,0 +1,129 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile information",
+      "type": "object",
+      "properties": {
+        "name": { "type": "string", "description": "Full name of the user" },
+        "email": { "type": "string", "format": "email", "description": "Email address" },
+        "role": { "type": "string", "enum": ["admin", "student"], "description": "User role" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Account creation timestamp" }
+      },
+      "required": ["name", "email", "role"]
+    },
+    "Course": {
+      "title": "Course",
+      "description": "Course details",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Course title" },
+        "description": { "type": "string", "description": "Course description" },
+        "price": { "type": "number", "description": "Price in cents" },
+        "isFree": { "type": "boolean", "description": "Whether the course is free" },
+        "status": { "type": "string", "enum": ["draft", "published"], "description": "Publication status" },
+        "thumbnail": { "type": "string", "format": "uri", "description": "Thumbnail image URL" },
+        "instructorId": { "type": "string", "description": "ID of the instructor" }
+      },
+      "required": ["title", "description", "price", "isFree", "status"]
+    },
+    "Module": {
+      "title": "Module",
+      "description": "Course module",
+      "type": "object",
+      "properties": {
+        "courseId": { "type": "string", "description": "Parent course ID" },
+        "title": { "type": "string", "description": "Module title" },
+        "order": { "type": "number", "description": "Display order" }
+      },
+      "required": ["courseId", "title", "order"]
+    },
+    "Lesson": {
+      "title": "Lesson",
+      "description": "Course lesson",
+      "type": "object",
+      "properties": {
+        "moduleId": { "type": "string", "description": "Parent module ID" },
+        "courseId": { "type": "string", "description": "Parent course ID" },
+        "title": { "type": "string", "description": "Lesson title" },
+        "videoUrl": { "type": "string", "format": "uri", "description": "Video URL" },
+        "content": { "type": "string", "description": "Lesson text content" },
+        "order": { "type": "number", "description": "Display order" },
+        "isFree": { "type": "boolean", "description": "Whether this lesson is a free preview" }
+      },
+      "required": ["moduleId", "courseId", "title", "order"]
+    },
+    "Enrollment": {
+      "title": "Enrollment",
+      "description": "Student enrollment in a course",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Student user ID" },
+        "courseId": { "type": "string", "description": "Course ID" },
+        "status": { "type": "string", "enum": ["active", "completed"], "description": "Enrollment status" },
+        "progress": { "type": "number", "description": "Progress percentage (0-100)" },
+        "enrolledAt": { "type": "string", "format": "date-time", "description": "Enrollment timestamp" }
+      },
+      "required": ["userId", "courseId", "status", "progress"]
+    },
+    "Payment": {
+      "title": "Payment",
+      "description": "Payment transaction record",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "User ID" },
+        "courseId": { "type": "string", "description": "Course ID" },
+        "amount": { "type": "number", "description": "Amount paid in cents" },
+        "status": { "type": "string", "enum": ["pending", "succeeded", "failed"], "description": "Payment status" },
+        "stripeSessionId": { "type": "string", "description": "Stripe session ID" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Payment timestamp" }
+      },
+      "required": ["userId", "courseId", "amount", "status"]
+    },
+    "BlogPost": {
+      "title": "Blog Post",
+      "description": "Blog article",
+      "type": "object",
+      "properties": {
+        "title": { "type": "string", "description": "Post title" },
+        "slug": { "type": "string", "description": "URL slug" },
+        "content": { "type": "string", "description": "Markdown content" },
+        "excerpt": { "type": "string", "description": "Short summary" },
+        "authorId": { "type": "string", "description": "Author user ID" },
+        "status": { "type": "string", "enum": ["draft", "published"], "description": "Post status" },
+        "publishedAt": { "type": "string", "format": "date-time", "description": "Publication timestamp" }
+      },
+      "required": ["title", "slug", "content", "status"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profiles"
+    },
+    "/courses/{courseId}": {
+      "schema": "Course",
+      "description": "Course metadata"
+    },
+    "/courses/{courseId}/modules/{moduleId}": {
+      "schema": "Module",
+      "description": "Modules within a course"
+    },
+    "/courses/{courseId}/modules/{moduleId}/lessons/{lessonId}": {
+      "schema": "Lesson",
+      "description": "Lessons within a module"
+    },
+    "/enrollments/{enrollmentId}": {
+      "schema": "Enrollment",
+      "description": "Course enrollments"
+    },
+    "/payments/{paymentId}": {
+      "schema": "Payment",
+      "description": "Payment records"
+    },
+    "/blog/{postId}": {
+      "schema": "BlogPost",
+      "description": "Blog posts"
+    }
+  }
+}
